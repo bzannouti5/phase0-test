@@ -33,6 +33,7 @@ pre{white-space:pre-wrap;margin:0;font-family:inherit} .err{color:#b00020} .ok{c
 </fieldset>
 
 <fieldset><legend>2. نوع التجربة والفرض</legend>
+<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="nored" style="width:auto"> إخفاء الحبر الأحمر (علامات الأستاذ) من الصور قبل الإرسال، للتصحيح الأعمى على أوراق مصححة</label>
 <label>نوع التجربة</label>
 <select id="mode"><option value="extract">1) قراءة نقطك وتعليقاتك المكتوبة على الورقة المصححة (الأوراق فيها تصحيحك)</option><option value="blind">2) تصحيح أعمى (أوراق بلا تصحيحك، أو نسخ فارغة من علاماتك)</option></select>
 <div class="note">مهم: إلا كانت علاماتك مرئية فالصورة، النموذج غادي يشوفها ويحتمل ينسخها. لهذا التصحيح الأعمى كيتطلب نسخ بلا علاماتك. التجربة 1 كتقيس واش الأداة كتقرا خطك وعلاماتك، والتجربة 2 كتقيس واش كتصحح كيفما كتصحح.</div>
@@ -123,11 +124,23 @@ async function loadImg(f){
   try{ if(window.createImageBitmap){ const b=await createImageBitmap(s.blob); return {width:b.width,height:b.height,_b:b}; } }catch(e){}
   return new Promise((res,rej)=>{const u=URL.createObjectURL(s.blob);const i=new Image();i.onload=()=>{URL.revokeObjectURL(u);res(i)};i.onerror=()=>rej(new Error('المتصفح ما قدرش يفك الصورة رغم أنها '+s.kind+' (header '+s.hex+')'+s.info));i.src=u})
 }
+function hideRed(c){
+  const w=c.width,h=c.height,x=c.getContext('2d'); const d=x.getImageData(0,0,w,h); const D=d.data;
+  const c2=document.createElement('canvas');c2.width=w;c2.height=h;const x2=c2.getContext('2d');x2.filter='blur('+Math.max(8,Math.round(w/70))+'px)';x2.drawImage(c,0,0);
+  const B=x2.getImageData(0,0,w,h).data; let m=new Uint8Array(w*h);
+  for(let i=0,j=0;j<m.length;i+=4,j++){const r=D[i],g=D[i+1],b=D[i+2]; if(r-g>22&&r-b>22) m[j]=1}
+  const R=2; let t=new Uint8Array(w*h);
+  for(let y=0;y<h;y++){let run=0;for(let xx=0;xx<w;xx++){ } }
+  for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++){ if(m[y*w+xx]){ for(let dy=-R;dy<=R;dy++){const yy=y+dy; if(yy<0||yy>=h)continue; for(let dx=-R;dx<=R;dx++){const x3=xx+dx; if(x3>=0&&x3<w) t[yy*w+x3]=1}}}}
+  for(let j=0,i=0;j<t.length;j++,i+=4){ if(t[j]){D[i]=Math.min(255,B[i]*1.12);D[i+1]=Math.min(255,B[i+1]*1.12);D[i+2]=Math.min(255,B[i+2]*1.12)} }
+  x.putImageData(d,0,0);
+}
 async function toJpeg(f,maxSide,maxBytes){
-  let img; try{ img=await loadImg(f) }catch(e){ const s=await snap(f); if(s.kind==='jpeg'&&(!maxBytes||s.size<=maxBytes)) return s.blob; throw e } let s=Math.min(1,maxSide/Math.max(img.width,img.height)); let q=0.85,blob;
+  let img; try{ img=await loadImg(f) }catch(e){ const s=await snap(f); if(s.kind==='jpeg'&&!$('nored').checked&&(!maxBytes||s.size<=maxBytes)) return s.blob; throw e } let s=Math.min(1,maxSide/Math.max(img.width,img.height)); let q=0.85,blob;
   for(let n=0;n<8;n++){
     const c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);
     c.getContext('2d').drawImage(img._b||img,0,0,c.width,c.height);
+    if($('nored').checked) hideRed(c);
     blob=await new Promise(r=>c.toBlob(r,'image/jpeg',q));
     if(!maxBytes||blob.size<=maxBytes) break; q=Math.max(0.4,q-0.1); s*=0.85;
   } return blob;
@@ -200,6 +213,7 @@ async function run(){
   if(RUNNING){alert('التجربة خدامة. تسنى حتى تسالي (ما تكليكيش مرة أخرى).');return}
   const blind=$('mode').value==='blind';
   let mm=blind?'الوضع: تصحيح أعمى (الأداة غادي تصحح بوحدها)':'الوضع: قراءة نقطك (الأداة غادي تقرا النقط اللي كتبتي)';
+  if(blind) mm+=$('nored').checked?'\n✓ الحبر الأحمر غادي يتخبا من الصور.':'\n⚠ الحبر الأحمر ماشي مخبي: النموذج يقدر ينسخ نقطك. علّم على «إخفاء الحبر الأحمر» لاختبار أنظف.';
   if(blind&&!$('qs').value.trim()&&!$('rub').value.trim()) mm+='\n\nℹ خانة الأسئلة والسلم خاوية: ماشي مشكل، الأسئلة مطبوعة فالصورة والأداة غادي تصحح بمعرفتها (كيتسجل هادشي فالنتائج). إلا كتبتي سلم ولو تقريبي غادي يكون الاختبار أدق.';
   if(!confirm(mm+'\n\nواش هادا هو الوضع اللي بغيتي؟ (موافق = كمل، إلغاء = بدل الوضع)')) return;
   const miss=preflight(); if(miss.length&&!confirm('ناقص: '+miss.join('، ')+'.\nالأنابيب اللي ناقصها غادي تفشل. واش تكمل؟ (إلغاء = رجع وكمل)')) return;
@@ -235,7 +249,7 @@ function render(){
   RESULTS.map(r=>`<tr><td>${esc(r.paper)} (${r.pages} ص)</td><td><pre>${esc(JSON.stringify(r.truth))}</pre></td><td>${cell(r.runs.ocrspace,r.truth)}</td><td>${cell(r.runs.gemini,r.truth)}</td><td>${cell(r.runs.openrouter,r.truth)}</td><td>${cell(r.runs.ocr_gemini,r.truth)}</td></tr>`).join('')+'</table>';
 }
 function dl(){
-  const o={when:new Date().toISOString(),mode:$('mode').value,rubricProvided:!!$('rub').value.trim(),models:{gemini:$('mG').value,openrouter:$('mO').value,ocrEngine:$('eng').value},results:RESULTS};
+  const o={when:new Date().toISOString(),mode:$('mode').value,rubricProvided:!!$('rub').value.trim(),redHidden:$('nored').checked,models:{gemini:$('mG').value,openrouter:$('mO').value,ocrEngine:$('eng').value},results:RESULTS};
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,1)],{type:'application/json'}));a.download='phase0-results.json';a.click();
 }
 </script></body></html>
