@@ -161,14 +161,17 @@ function prompt(){
 function parseJson(t){
   if(!t) return null; const m=t.match(/\{[\s\S]*\}/); if(!m) return null; try{return JSON.parse(m[0])}catch(e){return null}
 }
+let QUOTA_DONE=false;
 async function call(fn,label){
+  if(QUOTA_DONE&&/gemini/i.test(label||'')) return {ok:false,ms:0,error:'DAILY_QUOTA: skipped, الحصة سالات، عاود غدا'};
   const t0=performance.now(); let tries=0;
   while(true){
     try{ const r=await fn(); return {ok:true,ms:Math.round(performance.now()-t0),...r}}
     catch(e){
       tries++; if(!e.status&&/Failed to fetch|NetworkError|Load failed/i.test(e.message)&&tries<=2){ $('prog').textContent=label+': مشكل شبكة، كنعاود بعد 8 ثواني ('+tries+'/2)'; await sleep(8000); continue}
-      if((e.status===503||e.status===500||e.status===502||e.status===504)&&tries<=3){ const w=15*tries; $('prog').textContent=label+': الخادم مشغول ('+e.status+')، كنعاود بعد '+w+' ثانية ('+tries+'/3)'; await sleep(w*1000); continue}
-      if(e.status===429&&tries<=3){ const w=Math.min(60,(e.retry||5*tries)); $('prog').textContent=label+': 429، كنتسنى '+w+' ثانية'; await sleep(w*1000); continue}
+      if((e.status===503||e.status===500||e.status===502||e.status===504)&&tries<=1){ const w=20; $('prog').textContent=label+': الخادم مشغول ('+e.status+')، كنعاود مرة وحدة بعد '+w+' ثانية'; await sleep(w*1000); continue}
+      if(e.status===429&&/PerDay|per day|free_tier_requests/i.test(e.message)){ QUOTA_DONE=true; const m='🛑 سالات الحصة المجانية ديال اليوم عند Google (429). وقف التجارب دابا وعاود غدا. ما تعاودش، كل محاولة كتضيع.'; $('prog').textContent=m; try{alert(m)}catch(_){} return {ok:false,ms:Math.round(performance.now()-t0),error:'DAILY_QUOTA HTTP 429 '+e.message}}
+      if(e.status===429&&tries<=1){ const w=Math.min(60,(e.retry||5*tries)); $('prog').textContent=label+': 429، كنتسنى '+w+' ثانية'; await sleep(w*1000); continue}
       return {ok:false,ms:Math.round(performance.now()-t0),error:(e.status?('HTTP '+e.status+' '):'')+e.message}
     }
   }
