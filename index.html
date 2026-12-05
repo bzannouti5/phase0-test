@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تدبر: تجربة المرحلة 0 (قراءة وتصحيح الأوراق)</title>
+<style>
+body{font-family:system-ui,"Noto Sans Arabic",Tahoma,sans-serif;max-width:900px;margin:0 auto;padding:12px;line-height:1.6;background:#f6f8f7}
+h1{font-size:20px;color:#0b5d3b} h2{font-size:16px;margin:18px 0 6px;color:#0b5d3b}
+fieldset{border:1px solid #bcd;border-radius:8px;margin:10px 0;background:#fff}
+label{display:block;margin:6px 0 2px;font-size:14px} input,select,textarea{width:100%;box-sizing:border-box;padding:7px;font-size:14px}
+textarea{min-height:110px} button{padding:9px 14px;font-size:15px;margin:4px 2px;border:0;border-radius:6px;background:#0b5d3b;color:#fff}
+button.s{background:#556} .note{font-size:12px;color:#555} .warn{background:#fff3cd;padding:8px;border-radius:6px;font-size:13px}
+table{border-collapse:collapse;width:100%;font-size:13px;background:#fff} td,th{border:1px solid #ccd;padding:5px;vertical-align:top}
+#thumbs{display:flex;flex-wrap:wrap;gap:8px}.th{width:46%;border:1px solid #bcd;border-radius:8px;padding:6px;background:#fafafa}.th img{width:100%;height:150px;object-fit:contain;background:#eee}.th label{display:flex;gap:6px;align-items:center}.th select{width:60%}
+pre{white-space:pre-wrap;margin:0;font-family:inherit} .err{color:#b00020} .ok{color:#0b6b2d}
+</style></head><body>
+<h1>تجربة المرحلة 0: مقارنة OCR.space و Gemini و OpenRouter</h1>
+<div class="warn">هذه الصفحة تشتغل كلها فجهازك. المفاتيح كتبقى فالذاكرة فقط (ولا فهاد الجهاز إلا ختاريتي «تذكر»). ما كتدخل لا للمنصة ولا للنسخ الاحتياطية، وما كتتحفظ فملف النتائج. الصور كتمشي مباشرة للمزودين التلاتة. استعمل أوراق تجريبية، وخبّي الاسم والرقم إلا كان الأمر ممكنا.</div>
+
+<fieldset><legend>1. المفاتيح</legend>
+<label>مفتاح Google AI Studio</label><input type="password" id="kG" autocomplete="off">
+<label>مفتاح OpenRouter</label><input type="password" id="kO" autocomplete="off">
+<label>مفتاح OCR.space</label><input type="password" id="kR" autocomplete="off">
+<label><input type="checkbox" id="rem" style="width:auto"> تذكر المفاتيح فهاد الجهاز فقط (localStorage)</label>
+<button class="s" onclick="loadModels()">تحميل لائحة النماذج</button>
+<label>نموذج Gemini (كيتعمر من اللائحة، خاصو يقبل الصور)</label><select id="mG"></select>
+<label>نموذج OpenRouter مجاني فيه صور</label><select id="mO"></select>
+<label>محرك OCR.space</label><select id="eng"><option value="3">3 (خط اليد، 1000 فالشهر)</option><option value="2">2 (الافتراضي، 25000 فالشهر)</option></select>
+<label>الأنبوب المختار</label>
+<label><input type="checkbox" id="pR" checked style="width:auto"> أ) OCR.space فقط: يستخرج النص (بدون تصحيح)</label>
+<label><input type="checkbox" id="pG" checked style="width:auto"> ب) Gemini: يقرا الصورة ويصحح</label>
+<label><input type="checkbox" id="pO" checked style="width:auto"> ج) OpenRouter: يقرا الصورة ويصحح</label>
+<label><input type="checkbox" id="pRG" style="width:auto"> د) نص OCR.space ثم Gemini يصحح النص (بدون صورة)</label>
+<div id="st" class="note"></div>
+</fieldset>
+
+<fieldset><legend>2. نوع التجربة والفرض</legend>
+<label>نوع التجربة</label>
+<select id="mode"><option value="extract">1) قراءة نقطك وتعليقاتك المكتوبة على الورقة المصححة (الأوراق فيها تصحيحك)</option><option value="blind">2) تصحيح أعمى (أوراق بلا تصحيحك، أو نسخ فارغة من علاماتك)</option></select>
+<div class="note">مهم: إلا كانت علاماتك مرئية فالصورة، النموذج غادي يشوفها ويحتمل ينسخها. لهذا التصحيح الأعمى كيتطلب نسخ بلا علاماتك. التجربة 1 كتقيس واش الأداة كتقرا خطك وعلاماتك، والتجربة 2 كتقيس واش كتصحح كيفما كتصحح.</div>
+<label>نص الأسئلة (اختياري)</label><textarea id="qs"></textarea>
+<label>عناصر الإجابة + سلم التنقيط (اختياري، مكمل فقط. بلا سلم، النموذج كيصحح بمعرفته وهادشي كيتسجل فالنتائج)</label><textarea id="rub"></textarea>
+<label>النقطة القصوى للورقة</label><input id="max" type="number" value="20">
+</fieldset>
+
+<fieldset><legend>3. الأوراق</legend>
+<label>صور الأوراق (اختر الصور، من بعد عيّن لكل صورة رقم الورقة ورقم الصفحة من القائمتين تحتها)</label>
+<input type="file" id="files" accept="image/*" multiple onchange="buildThumbs()">
+<div id="thumbs"></div><div id="thmsg" class="note"></div>
+<label>نقطك الحقيقية لكل سؤال (كتبهم بيدك من الأوراق): سطر لكل ورقة بصيغة  ورقة1: 1=2, 2=1.5, 3=0.5</label><textarea id="truth" style="min-height:80px"></textarea>
+<div class="note">الورقة 1 كتطابق السطر paper1 ، والورقة 2 السطر paper2 ، إلخ.</div>
+</fieldset>
+
+<button onclick="run()">ابدأ التجربة</button><button class="s" onclick="dl()">تحميل النتائج (JSON بلا مفاتيح)</button>
+<div id="prog" class="note"></div>
+<h2>النتائج</h2><div id="out"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const LS='tdb_phase0_keys';
+try{const k=JSON.parse(localStorage.getItem(LS)||'null');if(k){$('kG').value=k.g||'';$('kO').value=k.o||'';$('kR').value=k.r||'';$('rem').checked=true}}catch(e){}
+function saveKeys(){ if($('rem').checked) localStorage.setItem(LS,JSON.stringify({g:$('kG').value,o:$('kO').value,r:$('kR').value})); else localStorage.removeItem(LS)}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let RESULTS=[];
+function status(t){$('st').textContent=t}
+
+async function loadModels(){
+  saveKeys(); status('كنحمل اللوائح...');
+  try{
+    if($('kG').value){
+      const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',{headers:{'x-goog-api-key':$('kG').value}});
+      const j=await r.json(); if(!r.ok) throw new Error('Gemini '+r.status+' '+(j.error&&j.error.message||''));
+      const ms=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace('models/',''));
+      $('mG').innerHTML=ms.map(m=>`<option>${m}</option>`).join('');
+    }
+    const r2=await fetch('https://openrouter.ai/api/v1/models'); const j2=await r2.json();
+    const fm=j2.data.filter(m=>String(m.pricing&&m.pricing.prompt)==='0'&&(m.architecture.input_modalities||[]).includes('image')).map(m=>m.id);
+    $('mO').innerHTML=fm.map(m=>`<option>${m}</option>`).join('');
+    status('تحملات اللوائح. اختار النماذج.');
+  }catch(e){status('خطأ: '+e.message)}
+}
+
+function groupFiles(){
+  const g={};
+  document.querySelectorAll('#thumbs .th').forEach(d=>{
+    const pp=d.querySelector('.sp').value, pg=d.querySelector('.spg').value; if(!pp||!pg) return;
+    (g['paper'+pp]=g['paper'+pp]||[]).push({f:d._f,pg:+pg});
+  });
+  Object.keys(g).forEach(k=>{g[k]=g[k].sort((x,y)=>x.pg-y.pg).map(x=>x.f)});
+  return Object.fromEntries(Object.keys(g).sort().map(k=>[k,g[k]]));
+}
+function buildThumbs(){
+  const box=$('thumbs'); box.innerHTML='';
+  [...$('files').files].forEach((f,i)=>{
+    const d=document.createElement('div'); d.className='th'; d._f=f;
+    const m=/paper(\d)_p(\d)/i.exec(f.name)||[];
+    const img=document.createElement('img'); img.alt=f.name;
+    try{img.src=URL.createObjectURL(f)}catch(e){}
+    const mk=(cls,lab,n,v)=>{const sel=document.createElement('select'); sel.className=cls; sel.innerHTML='<option value="">'+lab+'</option>'+Array.from({length:n},(_,k)=>'<option value="'+(k+1)+'"'+(String(k+1)===v?' selected':'')+'>'+(k+1)+'</option>').join(''); sel.onchange=chk; return sel};
+    const l1=document.createElement('label'); l1.textContent='الورقة'; l1.appendChild(mk('sp','—',6,m[1]));
+    const l2=document.createElement('label'); l2.textContent='الصفحة'; l2.appendChild(mk('spg','—',3,m[2]));
+    const nm=document.createElement('div'); nm.className='note'; nm.textContent='#'+(i+1)+' '+f.name;
+    d.append(img,nm,l1,l2); box.appendChild(d);
+  }); chk();
+}
+function chk(){
+  const ds=[...document.querySelectorAll('#thumbs .th')]; const seen={}; let dup=false,un=0;
+  ds.forEach(d=>{const a=d.querySelector('.sp').value,b=d.querySelector('.spg').value; if(!a||!b){un++;return} const k=a+'-'+b; if(seen[k]) dup=true; seen[k]=1});
+  $('thmsg').textContent=ds.length?(un?un+' صورة بلا تعيين (غادي تتخطى). ':'')+(dup?'تنبيه: نفس الورقة والصفحة معيّنة لصورتين. ':'')+Object.keys(groupFiles()).map(k=>k+': '+groupFiles()[k].length+' ص').join(' | '):'';
+}
+async function loadImg(f){
+  const info=' ['+(f.name||'?')+' | '+(f.type||'نوع غير معروف')+' | '+Math.round((f.size||0)/1024)+' KB]';
+  if(!f.size) throw new Error('الملف فارغ أو الوصول إليه ممنوع (جرب تختارو من مدير الملفات بدل المعرض)'+info);
+  try{ if(window.createImageBitmap){ const b=await createImageBitmap(f); return {width:b.width,height:b.height,_b:b}; } }catch(e){}
+  return new Promise((res,rej)=>{const u=URL.createObjectURL(f);const i=new Image();i.onload=()=>{URL.revokeObjectURL(u);res(i)};i.onerror=()=>rej(new Error('تعذر قراءة الصورة (صيغة غير مدعومة مثل HEIC أو ملف تالف)'+info));i.src=u})
+}
+async function toJpeg(f,maxSide,maxBytes){
+  const img=await loadImg(f); let s=Math.min(1,maxSide/Math.max(img.width,img.height)); let q=0.85,blob;
+  for(let n=0;n<8;n++){
+    const c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);
+    c.getContext('2d').drawImage(img._b||img,0,0,c.width,c.height);
+    blob=await new Promise(r=>c.toBlob(r,'image/jpeg',q));
+    if(!maxBytes||blob.size<=maxBytes) break; q=Math.max(0.4,q-0.1); s*=0.85;
+  } return blob;
+}
+const b64=b=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(',')[1]);fr.readAsDataURL(b)});
+
+function prompt(){
+  if($('mode').value==='extract') return `هذه ورقة تلميذ مصححة بخط الأستاذ. مهمتك القراءة فقط، لا التصحيح.
+لكل سؤال: 1) انسخ جواب التلميذ كما كُتب، وضع [غير واضح] مكان ما لا يُقرأ ولا تخمّن. 2) انسخ النقطة التي كتبها الأستاذ (رقم فقط) وتعليقه المكتوب إن وُجد. إن لم تجد نقطة فاترك score فارغا (null) ولا تخمّن.
+أرجع JSON فقط: {"answers":[{"q":"رقم السؤال","text":"جواب التلميذ","readable":true,"score":null,"max":null,"reason":"تعليق الأستاذ","confidence":0.0}],"total":null}
+الأسئلة (إن وُجدت):\n${$('qs').value||'(غير مقدمة)'}`;
+  const hasR=$('rub').value.trim();
+  return `أنت مساعد تصحيح لأستاذ التربية الإسلامية. ${hasR?'مصدر التصحيح عناصر الإجابة وسلم التنقيط أدناه. لا تضف معايير من عندك.':'لم يُقدَّم سلم تنقيط: صحح بمعرفتك واذكر ذلك في reason.'}
+قواعد: 1) انسخ جواب التلميذ حرفيا، وضع [غير واضح] مكان ما لا يُقرأ ولا تخمّن. 2) اقترح نقطة لكل سؤال. إن كان الخط غير واضح فاجعل readable=false وفسّر، فعدم وضوح الخط ليس خطأ معرفيا. 3) اذكر السبب باختصار وثقة من 0 إلى 1.
+أرجع JSON فقط: {"answers":[{"q":"رقم السؤال","text":"","readable":true,"score":0,"max":0,"reason":"","confidence":0.0}],"total":0}
+الأسئلة:\n${$('qs').value||'(غير مقدمة)'}\n\nعناصر الإجابة وسلم التنقيط:\n${hasR||'(لا يوجد)'}\nالنقطة القصوى: ${$('max').value}`;
+}
+function parseJson(t){
+  if(!t) return null; const m=t.match(/\{[\s\S]*\}/); if(!m) return null; try{return JSON.parse(m[0])}catch(e){return null}
+}
+async function call(fn,label){
+  const t0=performance.now(); let tries=0;
+  while(true){
+    try{ const r=await fn(); return {ok:true,ms:Math.round(performance.now()-t0),...r}}
+    catch(e){
+      tries++; if(e.status===429&&tries<=3){ const w=Math.min(60,(e.retry||5*tries)); $('prog').textContent=label+': 429، كنتسنى '+w+' ثانية'; await sleep(w*1000); continue}
+      return {ok:false,ms:Math.round(performance.now()-t0),error:(e.status?('HTTP '+e.status+' '):'')+e.message}
+    }
+  }
+}
+async function http(url,opt){
+  const r=await fetch(url,opt); const txt=await r.text(); let j=null; try{j=JSON.parse(txt)}catch(e){}
+  if(!r.ok){const e=new Error((j&&(j.error&&(j.error.message||j.error)||j.ErrorMessage))||txt.slice(0,200)); e.status=r.status; e.retry=(j&&j.retryAfter)||+r.headers.get('retry-after')||0; throw e}
+  return j;
+}
+async function ocrSpace(files){
+  let text=''; 
+  for(const f of files){
+    const blob=await toJpeg(f,2200,950*1024);
+    const fd=new FormData(); fd.append('file',blob,'p.jpg'); fd.append('OCREngine',$('eng').value); fd.append('language','auto'); fd.append('scale','true');
+    const j=await http('https://api.ocr.space/parse/image',{method:'POST',headers:{apikey:$('kR').value},body:fd});
+    if(j.IsErroredOnProcessing) throw new Error(String(j.ErrorMessage||'خطأ OCR'));
+    text+=(j.ParsedResults||[]).map(p=>p.ParsedText).join('\n')+'\n--- صفحة ---\n';
+  } return {text};
+}
+async function gemini(files,textOnly){
+  const parts=[{text:prompt()}];
+  if(textOnly) parts.push({text:'نص الورقة المستخرج بالـ OCR:\n'+textOnly});
+  else for(const f of files){const b=await toJpeg(f,2000,3*1024*1024);parts.push({inline_data:{mime_type:'image/jpeg',data:await b64(b)}})}
+  const j=await http('https://generativelanguage.googleapis.com/v1beta/models/'+$('mG').value+':generateContent',{method:'POST',headers:{'x-goog-api-key':$('kG').value,'content-type':'application/json'},body:JSON.stringify({contents:[{parts}],generationConfig:{temperature:0,responseMimeType:'application/json'}})});
+  const t=((j.candidates||[])[0]||{}).content; const raw=t&&t.parts?t.parts.map(p=>p.text||'').join(''):'';
+  return {raw,json:parseJson(raw),usage:j.usageMetadata};
+}
+async function openrouter(files){
+  const content=[{type:'text',text:prompt()}];
+  for(const f of files){const b=await toJpeg(f,1800,2*1024*1024);content.push({type:'image_url',image_url:{url:'data:image/jpeg;base64,'+await b64(b)}})}
+  const j=await http('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+$('kO').value,'content-type':'application/json'},body:JSON.stringify({model:$('mO').value,temperature:0,messages:[{role:'user',content}]})});
+  const raw=(((j.choices||[])[0]||{}).message||{}).content||''; return {raw,json:parseJson(raw),usage:j.usage};
+}
+
+async function run(){
+  saveKeys(); RESULTS=[]; $('out').innerHTML='';
+  
+  const groups=groupFiles(); const names=Object.keys(groups); if(!names.length){alert('اختار الصور وعيّن لكل وحدة الورقة والصفحة');return}
+  const truth={}; $('truth').value.split('\n').forEach(l=>{const m=l.split(':'); if(m.length<2) return; const q={}; m.slice(1).join(':').split(/[,،]/).forEach(x=>{const kv=x.split('='); if(kv.length==2) q[kv[0].trim()]=parseFloat(kv[1])}); truth[m[0].trim()]=q});
+  for(const n of names){
+    const row={paper:n,pages:groups[n].length,truth:truth[n]||{},runs:{}}; RESULTS.push(row);
+    if($('pR').checked||$('pRG').checked){ $('prog').textContent=n+': OCR.space'; row.runs.ocrspace=await call(()=>ocrSpace(groups[n]),'OCR.space'); }
+    if($('pG').checked){ $('prog').textContent=n+': Gemini'; row.runs.gemini=await call(()=>gemini(groups[n]),'Gemini'); }
+    if($('pO').checked){ $('prog').textContent=n+': OpenRouter'; row.runs.openrouter=await call(()=>openrouter(groups[n]),'OpenRouter'); }
+    if($('pRG').checked&&row.runs.ocrspace&&row.runs.ocrspace.ok){ $('prog').textContent=n+': OCR+Gemini'; row.runs.ocr_gemini=await call(()=>gemini(groups[n],row.runs.ocrspace.text),'OCR+Gemini'); }
+    render();
+  }
+  $('prog').textContent='سالات التجربة.';
+}
+const esc=s=>String(s==null?'':s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function cmp(r,truth){ if(!r||!r.json||!truth||!Object.keys(truth).length) return ''; let d=0,n=0,miss=0; (r.json.answers||[]).forEach(a=>{const t=truth[String(a.q).replace(/\D/g,'')]; if(t==null) return; if(a.score==null||isNaN(+a.score)){miss++;return} d+=Math.abs(+a.score-t); n++}); return `<br><b>الفرق عن نقطك: ${n?(d/n).toFixed(2):'-'} لكل سؤال (${n} أسئلة، ${miss} بلا نقطة)</b>`}
+function cell(r,truth){
+  if(!r) return '-'; if(!r.ok) return `<span class="err">${esc(r.error)}</span> (${r.ms}ms)`;
+  let h=`<span class="ok">نجح</span> (${r.ms}ms)<br>`+cmp(r,truth);
+  if(r.text!=null) h+=`<pre>${esc(r.text)}</pre>`;
+  if(r.json){ h+=`<b>المجموع: ${esc(r.json.total)}</b><br>`+(r.json.answers||[]).map(a=>`<pre>س${esc(a.q)}: ${esc(a.score)}/${esc(a.max)} ${a.readable===false?'(غير واضح)':''}\n${esc(a.text)}\n<i>${esc(a.reason)}</i> [${esc(a.confidence)}]</pre>`).join('<hr>') }
+  else if(r.raw!=null) h+=`<span class="err">ما رجعش JSON صالح</span><pre>${esc(r.raw)}</pre>`;
+  return h;
+}
+function render(){
+  $('out').innerHTML='<table><tr><th>الورقة</th><th>نقطتك</th><th>OCR.space</th><th>Gemini</th><th>OpenRouter</th><th>OCR+Gemini</th></tr>'+
+  RESULTS.map(r=>`<tr><td>${esc(r.paper)} (${r.pages} ص)</td><td><pre>${esc(JSON.stringify(r.truth))}</pre></td><td>${cell(r.runs.ocrspace,r.truth)}</td><td>${cell(r.runs.gemini,r.truth)}</td><td>${cell(r.runs.openrouter,r.truth)}</td><td>${cell(r.runs.ocr_gemini,r.truth)}</td></tr>`).join('')+'</table>';
+}
+function dl(){
+  const o={when:new Date().toISOString(),mode:$('mode').value,rubricProvided:!!$('rub').value.trim(),models:{gemini:$('mG').value,openrouter:$('mO').value,ocrEngine:$('eng').value},results:RESULTS};
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,1)],{type:'application/json'}));a.download='phase0-results.json';a.click();
+}
+</script></body></html>
