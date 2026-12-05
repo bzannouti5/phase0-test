@@ -95,18 +95,18 @@ function buildThumbs(){
     const d=document.createElement('div'); d.className='th'; d._f=f;
     const m=/paper(\d)_p(\d)/i.exec(f.name)||[];
     const img=document.createElement('img'); img.alt=f.name;
-    try{img.src=URL.createObjectURL(f)}catch(e){}
     const mk=(cls,lab,n,v)=>{const sel=document.createElement('select'); sel.className=cls; sel.innerHTML='<option value="">'+lab+'</option>'+Array.from({length:n},(_,k)=>'<option value="'+(k+1)+'"'+(String(k+1)===v?' selected':'')+'>'+(k+1)+'</option>').join(''); sel.onchange=chk; return sel};
     const l1=document.createElement('label'); l1.textContent='الورقة'; l1.appendChild(mk('sp','—',6,m[1]));
     const l2=document.createElement('label'); l2.textContent='الصفحة'; l2.appendChild(mk('spg','—',3,m[2]));
     const nm=document.createElement('div'); nm.className='note'; nm.textContent='#'+(i+1)+' '+f.name;
     d.append(img,nm,l1,l2); box.appendChild(d);
+    snap(f).then(r=>{img.src=URL.createObjectURL(r.blob); nm.textContent+=' ✓ '+r.kind+' '+Math.round(r.size/1024)+'KB'}).catch(e=>{nm.style.color='#b00020'; nm.textContent='✗ '+e.message; d.dataset.bad='1'; chk()});
   }); chk();
 }
 function chk(){
   const ds=[...document.querySelectorAll('#thumbs .th')]; const seen={}; let dup=false,un=0;
   ds.forEach(d=>{const a=d.querySelector('.sp').value,b=d.querySelector('.spg').value; if(!a||!b){un++;return} const k=a+'-'+b; if(seen[k]) dup=true; seen[k]=1});
-  $('thmsg').textContent=ds.length?(un?un+' صورة بلا تعيين (غادي تتخطى). ':'')+(dup?'تنبيه: نفس الورقة والصفحة معيّنة لصورتين. ':'')+Object.keys(groupFiles()).map(k=>k+': '+groupFiles()[k].length+' ص').join(' | '):'';
+  $('thmsg').textContent=ds.length?(document.querySelectorAll('#thumbs .th[data-bad]').length?'⚠ كاينة صور ما تقراتش من الجهاز: عاود اختارها من مدير الملفات. ':'')+(un?un+' صورة بلا تعيين (غادي تتخطى). ':'')+(dup?'تنبيه: نفس الورقة والصفحة معيّنة لصورتين. ':'')+Object.keys(groupFiles()).map(k=>k+': '+groupFiles()[k].length+' ص').join(' | '):'';
 }
 const MEM=new WeakMap();
 async function snap(f){
@@ -154,6 +154,7 @@ async function call(fn,label){
     try{ const r=await fn(); return {ok:true,ms:Math.round(performance.now()-t0),...r}}
     catch(e){
       tries++; if(!e.status&&/Failed to fetch|NetworkError|Load failed/i.test(e.message)&&tries<=2){ $('prog').textContent=label+': مشكل شبكة، كنعاود بعد 8 ثواني ('+tries+'/2)'; await sleep(8000); continue}
+      if((e.status===503||e.status===500||e.status===502||e.status===504)&&tries<=3){ const w=15*tries; $('prog').textContent=label+': الخادم مشغول ('+e.status+')، كنعاود بعد '+w+' ثانية ('+tries+'/3)'; await sleep(w*1000); continue}
       if(e.status===429&&tries<=3){ const w=Math.min(60,(e.retry||5*tries)); $('prog').textContent=label+': 429، كنتسنى '+w+' ثانية'; await sleep(w*1000); continue}
       return {ok:false,ms:Math.round(performance.now()-t0),error:(e.status?('HTTP '+e.status+' '):'')+e.message}
     }
