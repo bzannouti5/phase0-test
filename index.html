@@ -236,11 +236,13 @@ async function run2(){
 }
 const esc=s=>String(s==null?'':s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 function cmp(r,truth){ if(!r||!r.json||!truth||!Object.keys(truth).length) return ''; let d=0,n=0,miss=0; (r.json.answers||[]).forEach(a=>{const t=truth[String(a.q).replace(/\D/g,'')]; if(t==null) return; if(a.score==null||isNaN(+a.score)){miss++;return} d+=Math.abs(+a.score-t); n++}); return `<br><b>الفرق عن نقطك: ${n?(d/n).toFixed(2):'-'} لكل سؤال (${n} أسئلة، ${miss} بلا نقطة)</b>`}
+function calcTotal(j){return (j.answers||[]).reduce((t,a)=>t+(a.score==null||isNaN(+a.score)?0:+a.score),0)}
 function cell(r,truth){
   if(!r) return '-'; if(!r.ok) return `<span class="err">${esc(r.error)}</span> (${r.ms}ms)`;
   let h=`<span class="ok">نجح</span> (${r.ms}ms)<br>`+cmp(r,truth);
   if(r.text!=null) h+=`<pre>${esc(r.text)}</pre>`;
-  if(r.json){ h+=`<b>المجموع: ${esc(r.json.total)}</b><br>`+(r.json.answers||[]).map(a=>`<pre>س${esc(a.q)}: ${esc(a.score)}/${esc(a.max)} ${a.readable===false?'(غير واضح)':''}\n${esc(a.text)}\n<i>${esc(a.reason)}</i> [${esc(a.confidence)}]</pre>`).join('<hr>') }
+  if(r.json){ const ct=calcTotal(r.json); const mt=r.json.total; const bad=mt!=null&&!isNaN(+mt)&&Math.abs(+mt-ct)>0.001;
+    h+=`<b>المجموع المحسوب من نقط الأسئلة: ${ct}</b>`+(bad?` <span class="err">⚠ المجموع اللي كتبو النموذج (${esc(mt)}) مختلف. كنعتمدو المحسوب.</span>`:` <span class="note">(النموذج كتب ${esc(mt)})</span>`)+'<br>'+(r.json.answers||[]).map(a=>`<pre>س${esc(a.q)}: ${esc(a.score)}/${esc(a.max)} ${a.readable===false?'(غير واضح)':''}\n${esc(a.text)}\n<i>${esc(a.reason)}</i> [${esc(a.confidence)}]</pre>`).join('<hr>') }
   else if(r.raw!=null) h+=`<span class="err">ما رجعش JSON صالح</span><pre>${esc(r.raw)}</pre>`;
   return h;
 }
@@ -249,6 +251,7 @@ function render(){
   RESULTS.map(r=>`<tr><td>${esc(r.paper)} (${r.pages} ص)</td><td><pre>${esc(JSON.stringify(r.truth))}</pre></td><td>${cell(r.runs.ocrspace,r.truth)}</td><td>${cell(r.runs.gemini,r.truth)}</td><td>${cell(r.runs.openrouter,r.truth)}</td><td>${cell(r.runs.ocr_gemini,r.truth)}</td></tr>`).join('')+'</table>';
 }
 function dl(){
+  RESULTS.forEach(r=>Object.values(r.runs||{}).forEach(v=>{if(v&&v.json){v.computedTotal=calcTotal(v.json);v.modelTotal=v.json.total;v.totalMismatch=v.json.total!=null&&Math.abs(+v.json.total-v.computedTotal)>0.001}}));
   const o={when:new Date().toISOString(),mode:$('mode').value,rubricProvided:!!$('rub').value.trim(),redHidden:$('nored').checked,models:{gemini:$('mG').value,openrouter:$('mO').value,ocrEngine:$('eng').value},results:RESULTS};
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,1)],{type:'application/json'}));a.download='phase0-results.json';a.click();
 }
