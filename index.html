@@ -68,8 +68,8 @@ async function loadModels(){
     if($('kG').value){
       const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',{headers:{'x-goog-api-key':$('kG').value}});
       const j=await r.json(); if(!r.ok) throw new Error('Gemini '+r.status+' '+(j.error&&j.error.message||''));
-      const ms=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace('models/','')).filter(m=>/^gemini/.test(m)&&!/tts|embed|image|live|audio|native|robotics|aqa|computer|learn/i.test(m));
-      const pref=['gemini-2.5-flash','gemini-flash-latest','gemini-2.5-flash-lite','gemini-2.0-flash'].find(x=>ms.includes(x));
+      const ms=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace('models/','')).filter(m=>/^gemini-(3|[4-9])/.test(m)&&!/tts|embed|image|live|audio|native|robotics|aqa|computer|learn|transcribe|translate|pro-preview-custom/i.test(m));
+      const pref=['gemini-3.8-flash','gemini-3.5-flash-lite','gemini-3.1-flash-lite'].find(x=>ms.includes(x));
       $('mG').innerHTML=ms.map(m=>`<option${m===pref?' selected':''}>${m}</option>`).join('');
     }
     const r2=await fetch('https://openrouter.ai/api/v1/models'); const j2=await r2.json();
@@ -153,7 +153,8 @@ async function call(fn,label){
   while(true){
     try{ const r=await fn(); return {ok:true,ms:Math.round(performance.now()-t0),...r}}
     catch(e){
-      tries++; if(e.status===429&&tries<=3){ const w=Math.min(60,(e.retry||5*tries)); $('prog').textContent=label+': 429، كنتسنى '+w+' ثانية'; await sleep(w*1000); continue}
+      tries++; if(!e.status&&/Failed to fetch|NetworkError|Load failed/i.test(e.message)&&tries<=2){ $('prog').textContent=label+': مشكل شبكة، كنعاود بعد 8 ثواني ('+tries+'/2)'; await sleep(8000); continue}
+      if(e.status===429&&tries<=3){ const w=Math.min(60,(e.retry||5*tries)); $('prog').textContent=label+': 429، كنتسنى '+w+' ثانية'; await sleep(w*1000); continue}
       return {ok:false,ms:Math.round(performance.now()-t0),error:(e.status?('HTTP '+e.status+' '):'')+e.message}
     }
   }
@@ -177,7 +178,7 @@ async function gemini(files,textOnly){
   const parts=[{text:prompt()}];
   if(textOnly) parts.push({text:'نص الورقة المستخرج بالـ OCR:\n'+textOnly});
   else for(const f of files){const b=await toJpeg(f,2000,3*1024*1024);parts.push({inline_data:{mime_type:'image/jpeg',data:await b64(b)}})}
-  const j=await http('https://generativelanguage.googleapis.com/v1beta/models/'+$('mG').value+':generateContent',{method:'POST',headers:{'x-goog-api-key':$('kG').value,'content-type':'application/json'},body:JSON.stringify({contents:[{parts}],generationConfig:{temperature:0,responseMimeType:'application/json'}})});
+  const j=await http('https://generativelanguage.googleapis.com/v1beta/models/'+$('mG').value+':generateContent',{method:'POST',headers:{'x-goog-api-key':$('kG').value,'content-type':'application/json'},body:JSON.stringify({contents:[{parts}],generationConfig:{responseMimeType:'application/json'}})});
   const t=((j.candidates||[])[0]||{}).content; const raw=t&&t.parts?t.parts.map(p=>p.text||'').join(''):'';
   return {raw,json:parseJson(raw),usage:j.usageMetadata};
 }
@@ -188,9 +189,15 @@ async function openrouter(files){
   const raw=(((j.choices||[])[0]||{}).message||{}).content||''; return {raw,json:parseJson(raw),usage:j.usage};
 }
 
+function preflight(){
+  const miss=[]; if(($('pR').checked||$('pRG').checked)&&!$('kR').value.trim()) miss.push('مفتاح OCR.space'); if(($('pG').checked||$('pRG').checked)&&!$('kG').value.trim()) miss.push('مفتاح Google (Gemini)'); if($('pO').checked&&!$('kO').value.trim()) miss.push('مفتاح OpenRouter');
+  if(($('pG').checked||$('pRG').checked)&&!$('mG').value) miss.push('نموذج Gemini (اضغط تحميل لائحة النماذج)'); if($('pO').checked&&!$('mO').value) miss.push('نموذج OpenRouter (اضغط تحميل لائحة النماذج)');
+  return miss;
+}
 let RUNNING=false;
 async function run(){
   if(RUNNING){alert('التجربة خدامة. تسنى حتى تسالي (ما تكليكيش مرة أخرى).');return}
+  const miss=preflight(); if(miss.length&&!confirm('ناقص: '+miss.join('، ')+'.\nالأنابيب اللي ناقصها غادي تفشل. واش تكمل؟ (إلغاء = رجع وكمل)')) return;
   RUNNING=true; try{ await run2() } finally{ RUNNING=false }
 }
 async function run2(){
