@@ -198,6 +198,10 @@ function preflight(){
 let RUNNING=false;
 async function run(){
   if(RUNNING){alert('التجربة خدامة. تسنى حتى تسالي (ما تكليكيش مرة أخرى).');return}
+  const blind=$('mode').value==='blind';
+  let mm=blind?'الوضع: تصحيح أعمى (الأداة غادي تصحح بوحدها)':'الوضع: قراءة نقطك (الأداة غادي تقرا النقط اللي كتبتي)';
+  if(blind&&!$('qs').value.trim()&&!$('rub').value.trim()) mm+='\n\nℹ خانة الأسئلة والسلم خاوية: ماشي مشكل، الأسئلة مطبوعة فالصورة والأداة غادي تصحح بمعرفتها (كيتسجل هادشي فالنتائج). إلا كتبتي سلم ولو تقريبي غادي يكون الاختبار أدق.';
+  if(!confirm(mm+'\n\nواش هادا هو الوضع اللي بغيتي؟ (موافق = كمل، إلغاء = بدل الوضع)')) return;
   const miss=preflight(); if(miss.length&&!confirm('ناقص: '+miss.join('، ')+'.\nالأنابيب اللي ناقصها غادي تفشل. واش تكمل؟ (إلغاء = رجع وكمل)')) return;
   RUNNING=true; try{ await run2() } finally{ RUNNING=false }
 }
